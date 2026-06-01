@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(update-config)",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash(*)"
+    ],
+    "deny": [
+      "Bash(rm)",
+      "Bash(rm *)",
+      "Bash(sudo rm *)",
+      "Bash(rmdir *)",
+      "Bash(sudo rmdir *)"
+    ]
+  }
+}

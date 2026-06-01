@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  nickname  String
+  avatar    String?
+  role      String   @default("buyer") // buyer | seller
+  createdAt DateTime @default(now())
+
+  products  Product[] @relation("Seller")
+  bids      Bid[]
+  ordersAsBuyer  Order[] @relation("BuyerOrders")
+  ordersAsSeller Order[] @relation("SellerOrders")
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  sellerId    Int
+  name        String
+  imageUrl    String?
+  description String?
+  status      String   @default("idle") // idle | onAuction | sold
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  seller   User      @relation("Seller", fields: [sellerId], references: [id])
+  auctions Auction[]
+}
+
+model Auction {
+  id                    Int      @id @default(autoincrement())
+  productId             Int
+  startPrice            Float    @default(0)
+  currentPrice          Float    @default(0)
+  incrementStep         Float    @default(1)
+  ceilingPrice          Float?
+  durationSeconds       Int      @default(60)
+  extendTriggerSeconds  Int      @default(10)
+  extendSeconds         Int      @default(10)
+  status                String   @default("scheduled") // scheduled | running | sold | ended | cancelled
+  startedAt             DateTime?
+  endsAt                DateTime?
+  winnerUserId          Int?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id])
+  bids    Bid[]
+  order   Order?
+}
+
+model Bid {
+  id           Int      @id @default(autoincrement())
+  auctionId    Int
+  userId       Int
+  requestId    String
+  bidAmount    Float
+  status       String   // accepted | rejected
+  rejectReason String?
+  createdAt    DateTime @default(now())
+
+  auction Auction @relation(fields: [auctionId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([auctionId, requestId])
+  @@index([auctionId, status])
+}
+
+model Order {
+  id           Int      @id @default(autoincrement())
+  auctionId    Int      @unique
+  productId    Int
+  buyerUserId  Int
+  sellerId     Int
+  finalPrice   Float
+  status       String   @default("created") // created | paid
+  createdAt    DateTime @default(now())
+
+  auction Auction @relation(fields: [auctionId], references: [id])
+  buyer   User    @relation("BuyerOrders", fields: [buyerUserId], references: [id])
+  seller  User    @relation("SellerOrders", fields: [sellerId], references: [id])
+}

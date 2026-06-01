@@ -1,0 +1,65 @@
+version: '3.9'
+
+# 生产化场景：用 MySQL + Redis 替代默认的 SQLite + ioredis-mock
+# 演示场景：直接 cd backend && npm install && npm run db:init && npm run start:dev 即可，不需要 Docker
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bdance-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: bdance123
+      MYSQL_DATABASE: bdance
+    ports:
+      - "3306:3306"
+    volumes:
+      - bdance-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pbdance123"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: bdance-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    container_name: bdance-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DATABASE_URL: mysql://root:bdance123@mysql:3306/bdance
+      REDIS_MODE: real
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - "4000:4000"
+    command: sh -c "npx prisma db push --skip-generate && node prisma/seed.cjs && node dist/main.js"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: bdance-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  bdance-mysql:
